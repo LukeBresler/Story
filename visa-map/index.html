@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where South Africans can travel</title>
+<meta name="claude:search" content="An interactive world map coloured by how easily a South African passport holder can enter each country: visa-free, visa on arrival, quick online eVisa or travel authorisation, or a full embassy visa. Hover or tap a country for its allowed stay and notes, filter by category, or search the list below. A passport-power or visa-requirements map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1512);--ink:light-dark(#13201b,#e9efe9);--mute:light-dark(#5b6a63,#9aaba2);
+--band:#0b3b2c;--bandInk:#eef6ef;--sea:light-dark(#dfeee9,#0f2a22);--line:light-dark(#e2e8e4,#24332d);
+--free:#17a463;--voa:#f0a92b;--ev:#3d8fd9;--req:light-dark(#d4d0c6,#4a4f4b);--no:#b9473c;--card:light-dark(#f4f7f5,#16201c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:12px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--band);color:var(--bandInk);padding:28px 0 18px}
+header p{margin:10px 0 0;max-width:66ch;color:#c4dacd}
+.stats{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:20px}
+.stat b{display:block;font:700 34px/1 "Inter Tight",sans-serif}
+.stat span{font-size:14px;color:#c4dacd}
+.stat i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.mapband{background:var(--band);padding-bottom:20px}
+.mapbox{position:relative;background:var(--sea);border-radius:14px;overflow:hidden}
+#map{display:block;width:100%;height:min(62vh,600px);min-height:300px;cursor:grab;touch-action:none}
+#map:active{cursor:grabbing}
+.c{stroke:var(--bg);stroke-width:.5;vector-effect:non-scaling-stroke;transition:opacity .15s}
+.c:hover,.c.sel{stroke:var(--ink);stroke-width:1.6}
+.dim{opacity:.18}
+.home{fill:#0b3b2c;stroke:#f0a92b;stroke-width:1.4}
+.dot{stroke:var(--bg);stroke-width:1;vector-effect:non-scaling-stroke}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:10px;border:0;background:var(--bg);color:var(--ink);font-size:20px;box-shadow:0 1px 4px #0003;cursor:pointer}
+#tip{position:absolute;pointer-events:none;background:var(--bg);color:var(--ink);padding:10px 12px;border-radius:10px;box-shadow:0 4px 18px #0004;font-size:14px;max-width:260px;opacity:0;transition:opacity .1s}
+#tip b{display:block;font-size:16px}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;color:#fff;margin:4px 0}
+.t-free{background:var(--free)}.t-voa{background:var(--voa);color:#2a1d00}.t-ev{background:var(--ev)}.t-req{background:var(--req);color:var(--ink)}.t-no{background:var(--no)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.chips button{min-height:44px;padding:0 16px;border-radius:99px;border:2px solid #ffffff40;background:transparent;color:var(--bandInk);font:500 15px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;gap:8px}
+.chips button i{width:12px;height:12px;border-radius:3px}
+.chips button[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--voa);outline-offset:2px}
+#detail{margin-top:14px;background:#ffffff12;color:var(--bandInk);border-radius:12px;padding:14px 16px;min-height:76px}
+#detail b{font:700 22px "Inter Tight",sans-serif}
+#detail p{margin:4px 0 0;color:#d4e5da}
+#detail .tag,#tip .tag{margin-right:4px}#detail b{margin-right:10px}
+main{padding:36px 0 10px}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
+#q{font:16px Inter,sans-serif;padding:0 14px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:min(100%,340px)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px}
+.col h3{margin:0 0 8px;font:700 18px "Inter Tight",sans-serif;display:flex;align-items:center;gap:8px}
+.col h3 small{font:500 14px Inter;color:var(--mute)}
+.col ul{list-style:none;margin:0;padding:0}
+.col li{padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.col li:hover b{text-decoration:underline}
+.col li span{display:block;font-size:13px;color:var(--mute)}
+.note{color:var(--mute);font-size:14px;max-width:80ch}
+.callout{background:var(--card);border-radius:12px;padding:16px 18px;margin:28px 0}
+.callout h2{font-size:22px}
+footer{padding:20px 0 40px;font-size:14px;color:var(--mute)}
+a{color:var(--ev)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>South Africans can just fly to 82 countries, and 37 more need only an online form</h1>
+<p>Green means just show your passport. Gold means you get the visa at the airport. Blue means a quick online form before you fly. Grey means a full visa application. Tap any country for the allowed stay and catches.</p>
+<div class="stats" id="stats"></div>
+</div></header>
+
+<section class="mapband"><div class="wrap">
+<div class="mapbox">
+<svg id="map" role="img" aria-label="World map coloured by visa requirement for South African passport holders"></svg>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset view">⤢</button></div>
+<div id="tip"></div>
+</div>
+<div class="chips" id="chips"></div>
+<div id="detail" aria-live="polite"><b>Pick a country</b><p>Hover, tap or search below. Drag to pan, pinch or scroll to zoom. Small island states are shown as dots.</p></div>
+</div></section>
+
+<main class="wrap">
+<div class="tools"><input id="q" type="search" placeholder="Search a country" aria-label="Search a country"><span class="note" id="count"></span></div>
+<div class="cols" id="cols"></div>
+
+<div class="callout">
+<h2>Before you book</h2>
+<p class="note" style="color:inherit">Your passport needs at least 6 months' validity and two blank pages almost everywhere. Many "visa-free" countries still ask for a return ticket, proof of funds or accommodation, and some charge an entry or tourism fee. Rules change often, sometimes overnight. Check the destination's official immigration site or embassy, and DIRCO's travel advice, before you travel.</p>
+</div>
+</main>
+
+<footer><div class="wrap" id="src"></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+{
+// [map name, category, stay, note]  categories: free, voa, ev, req, no
+const DATA = [["Angola","free","30 days per entry","Max 90 days a year"],
+["Benin","free","90 days",""],
+["Botswana","free","90 days",""],
+["Burundi","voa","30 days",""],
+["Cabo Verde","free","30 days","Pre-register online (EASE) and pay airport security fee"],
+["Comoros","voa","45 days",""],
+["Djibouti","ev","Up to 90 days","eVisa"],
+["Egypt","voa","30 days","eVisa also available"],
+["eSwatini","free","30 days","","Eswatini"],
+["Ethiopia","ev","30 or 90 days","eVisa"],
+["Gabon","ev","","eVisa, collected on arrival"],
+["Gambia","free","90 days",""],
+["Ghana","free","90 days",""],
+["Guinea-Bissau","voa","90 days",""],
+["Kenya","free","90 days","Confirm whether an online travel authorisation is needed before flying"],
+["Lesotho","free","90 days",""],
+["Madagascar","voa","Up to 90 days","Fee depends on length of stay"],
+["Malawi","free","90 days",""],
+["Mauritius","free","90 days",""],
+["Mozambique","free","30 days per entry","Max 90 days a year"],
+["Namibia","free","90 days",""],
+["Rwanda","free","30 days","Visa-free for all African passports"],
+["Senegal","free","90 days",""],
+["Seychelles","free","Up to 3 months","Paid online Travel Authorisation required before departure"],
+["Somalia","voa","30 days",""],
+["Tanzania","free","90 days",""],
+["Togo","voa","7 days","Extendable; eVisa also available"],
+["Tunisia","free","90 days",""],
+["Uganda","ev","90 days","eVisa"],
+["Zambia","free","90 days",""],
+["Zimbabwe","free","90 days",""],
+["Mauritania","ev","","eVisa. Some 2026 rankings say SA lost easy access; confirm"],
+["Nigeria","ev","","eVisa needs approval before travel. Some 2026 rankings now count it as visa required"],
+["Côte d'Ivoire","ev","90 days","eVisa, biometrics on arrival"],
+["Guinea","ev","","eVisa"],
+["S. Sudan","ev","","eVisa","South Sudan"],
+["Burkina Faso","ev","","eVisa"],
+["Sierra Leone","voa","30 days","eVisa also available"],
+["São Tomé and Principe","req","","Conflicting information; confirm with embassy","São Tomé and Príncipe"],
+["Algeria","req","",""],
+["Cameroon","req","",""],
+["Central African Rep.","req","","","Central African Republic"],
+["Chad","req","",""],
+["Congo","req","","","Republic of the Congo"],
+["Dem. Rep. Congo","req","","","DR Congo"],
+["Eq. Guinea","req","","","Equatorial Guinea"],
+["Eritrea","req","",""],
+["Liberia","req","",""],
+["Libya","req","",""],
+["Mali","req","",""],
+["Morocco","req","",""],
+["Niger","req","",""],
+["Sudan","req","",""],
+["Argentina","free","90 days",""],
+["Bolivia","free","90 days",""],
+["Brazil","free","90 days",""],
+["Chile","free","90 days",""],
+["Colombia","free","90 days",""],
+["Costa Rica","free","Up to 90 days",""],
+["Cuba","ev","90 days","Tourist card plus online D'Viajeros form"],
+["Dominica","free","21 days",""],
+["Ecuador","free","90 days",""],
+["El Salvador","free","90 days","Confirm current status"],
+["Grenada","free","90 days",""],
+["Guatemala","free","90 days",""],
+["Guyana","free","90 days",""],
+["Haiti","free","90 days",""],
+["Honduras","free","90 days",""],
+["Jamaica","free","90 days",""],
+["Nicaragua","voa","90 days","Tourist card bought on arrival"],
+["Panama","free","180 days",""],
+["Paraguay","free","90 days",""],
+["Peru","free","Up to 183 days",""],
+["Suriname","ev","","Paid online e-Entry"],
+["Trinidad and Tobago","free","90 days",""],
+["Uruguay","free","90 days",""],
+["Venezuela","free","90 days",""],
+["Barbados","free","Up to 90 days",""],
+["St. Kitts and Nevis","free","90 days","","St Kitts and Nevis"],
+["Saint Lucia","free","6 weeks",""],
+["St. Vin. and Gren.","free","30 days","","St Vincent and the Grenadines"],
+["Antigua and Barb.","ev","","eVisa","Antigua and Barbuda"],
+["Mexico","req","","Waived if you hold a valid US, Canada, UK, Japan or Schengen visa"],
+["United States of America","req","","","United States"],
+["Canada","req","",""],
+["Bahamas","req","",""],
+["Belize","req","",""],
+["Dominican Rep.","req","","","Dominican Republic"],
+["Russia","free","90 days",""],
+["Georgia","free","","Health and accident insurance mandatory from 1 Jan 2026"],
+["Turkey","ev","30 days","Free eVisa (Turkish consulate, Cape Town)","Türkiye"],
+["Armenia","ev","","eVisa"],
+["Azerbaijan","ev","30 days","ASAN eVisa"],
+["Moldova","ev","","eVisa"],
+["United Kingdom","req","","Standard visitor visa"],
+["Ireland","req","",""],
+["Belarus","req","","Visa-free entry may apply via Minsk airport; confirm"],
+["Ukraine","req","",""],
+["Albania","req","",""],
+["Serbia","req","",""],
+["Bosnia and Herz.","req","","","Bosnia and Herzegovina"],
+["Montenegro","req","",""],
+["Macedonia","req","","","North Macedonia"],
+["Kosovo","req","","Lost easy access in 2026 per passport rankings"],
+["Cyprus","req","","National visa (not Schengen)"],
+["Austria","req","","Schengen visa (one visa covers 29 countries)"],
+["Belgium","req","","Schengen visa (one visa covers 29 countries)"],
+["Czechia","req","","Schengen visa (one visa covers 29 countries)"],
+["Denmark","req","","Schengen visa (one visa covers 29 countries)"],
+["Estonia","req","","Schengen visa (one visa covers 29 countries)"],
+["Finland","req","","Schengen visa (one visa covers 29 countries)"],
+["France","req","","Schengen visa (one visa covers 29 countries)"],
+["Germany","req","","Schengen visa (one visa covers 29 countries)"],
+["Greece","req","","Schengen visa (one visa covers 29 countries)"],
+["Hungary","req","","Schengen visa (one visa covers 29 countries)"],
+["Iceland","req","","Schengen visa (one visa covers 29 countries)"],
+["Italy","req","","Schengen visa (one visa covers 29 countries)"],
+["Latvia","req","","Schengen visa (one visa covers 29 countries)"],
+["Liechtenstein","req","","Schengen visa (one visa covers 29 countries)"],
+["Lithuania","req","","Schengen visa (one visa covers 29 countries)"],
+["Luxembourg","req","","Schengen visa (one visa covers 29 countries)"],
+["Malta","req","","Schengen visa (one visa covers 29 countries)"],
+["Netherlands","req","","Schengen visa (one visa covers 29 countries)"],
+["Norway","req","","Schengen visa (one visa covers 29 countries)"],
+["Poland","req","","Schengen visa (one visa covers 29 countries)"],
+["Portugal","req","","Schengen visa (one visa covers 29 countries)"],
+["Slovakia","req","","Schengen visa (one visa covers 29 countries)"],
+["Slovenia","req","","Schengen visa (one visa covers 29 countries)"],
+["Spain","req","","Schengen visa (one visa covers 29 countries)"],
+["Sweden","req","","Schengen visa (one visa covers 29 countries)"],
+["Switzerland","req","","Schengen visa (one visa covers 29 countries)"],
+["Croatia","req","","Schengen visa (one visa covers 29 countries)"],
+["Bulgaria","req","","Schengen visa (one visa covers 29 countries)"],
+["Romania","req","","Schengen visa (one visa covers 29 countries)"],
+["Thailand","free","30 days","Sources conflict: cut from 60 to 30 days in Sept 2026; confirm"],
+["Malaysia","free","90 days",""],
+["Singapore","free","30 days","Online SG Arrival Card"],
+["Philippines","free","30 days","Online eTravel form"],
+["Indonesia","voa","30 days","Extendable once; e-VoA available online"],
+["Hong Kong","free","30 days",""],
+["Macao","free","30 days","","Macau"],
+["Japan","free","90 days",""],
+["Qatar","free","30 days","Confirm current waiver list"],
+["South Korea","ev","30 days","K-ETA required (some nationalities exempt until end 2026; SA not confirmed)"],
+["Israel","ev","90 days","ETA-IL online authorisation"],
+["Vietnam","ev","90 days","eVisa"],
+["Cambodia","voa","30 days","eVisa also available"],
+["Laos","voa","30 days","eVisa also available"],
+["Myanmar","ev","28 days","eVisa"],
+["Nepal","voa","15 to 90 days",""],
+["India","ev","30 days to 5 years","eVisa"],
+["Sri Lanka","ev","30 days","Online ETA / eVisa"],
+["Maldives","voa","30 days","Free on arrival for all nationalities; online IMUGA form"],
+["Bangladesh","voa","30 days","Confirm eligibility"],
+["Bhutan","ev","","Visa arranged online plus daily Sustainable Development Fee"],
+["Pakistan","ev","","eVisa. Lost visa-on-arrival access in 2026 per rankings"],
+["Timor-Leste","voa","30 days",""],
+["Jordan","voa","30 days","Jordan Pass bundles visa and sights"],
+["Lebanon","voa","Up to 30 days","Confirm current status"],
+["Iran","ev","","eVisa or visa on arrival at major airports"],
+["Iraq","ev","","eVisa"],
+["Oman","ev","","eVisa"],
+["Bahrain","ev","","eVisa"],
+["Kuwait","ev","","eVisa"],
+["Saudi Arabia","ev","90 days","Tourist eVisa; confirm eligibility"],
+["Kazakhstan","ev","","eVisa"],
+["Kyrgyzstan","ev","","eVisa"],
+["Uzbekistan","ev","","eVisa"],
+["Tajikistan","ev","","eVisa"],
+["Mongolia","ev","","eVisa"],
+["United Arab Emirates","req","","Pre-arranged visa. Visa on arrival since June 2026 only if you hold residence in certain countries (e.g. US)","UAE"],
+["China","req","","Visa-free transit (up to 240 hours) may apply; check eligibility"],
+["Taiwan","req","",""],
+["Brunei","req","",""],
+["Turkmenistan","req","",""],
+["Afghanistan","req","",""],
+["North Korea","req","",""],
+["Syria","req","",""],
+["Yemen","req","",""],
+["Fiji","free","4 months",""],
+["Vanuatu","free","30 days",""],
+["Samoa","free","90 days","Entry permit on arrival, free"],
+["Tonga","voa","31 days",""],
+["Micronesia","free","30 days",""],
+["Palau","voa","30 days",""],
+["Cook Is.","free","31 days","","Cook Islands"],
+["Niue","free","30 days",""],
+["Solomon Is.","voa","90 days","Visitor permit on arrival","Solomon Islands"],
+["Papua New Guinea","ev","60 days","eVisa"],
+["Australia","req","","Visitor visa (subclass 600), applied for online"],
+["New Zealand","req","",""],
+["Marshall Is.","req","","","Marshall Islands"],
+["Nauru","req","",""],
+["Kiribati","req","","Confirm"]];
+const ASOF = "December 2026";
+
+const CATS = {
+  free:{label:"Visa-free",css:"--free",short:"Just show your passport"},
+  voa:{label:"Visa on arrival",css:"--voa",short:"Get it at the border"},
+  ev:{label:"eVisa / online authorisation",css:"--ev",short:"Apply online before you go"},
+  req:{label:"Visa required",css:"--req",short:"Apply through an embassy"}
+};
+const col = k => getComputedStyle(document.documentElement).getPropertyValue(CATS[k]?.css||"--req").trim();
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const byName = new Map(DATA.map(([n,c,s,t,label])=>[n,{name:label||n,cat:c,stay:s,note:t}]));
+const on = {free:true,voa:true,ev:true,req:true};
+
+// stats
+const cnt = k => DATA.filter(d=>d[1]===k).length;
+document.getElementById("stats").innerHTML = Object.keys(CATS).map(k=>
+  `<div class="stat"><b>${cnt(k)}</b><span><i style="background:var(${CATS[k].css})"></i>${CATS[k].label}</span></div>`).join("");
+
+// chips
+const chips = document.getElementById("chips");
+chips.innerHTML = Object.keys(CATS).map(k=>
+  `<button aria-pressed="true" data-k="${k}"><i style="background:var(${CATS[k].css})"></i>${CATS[k].label}</button>`).join("");
+chips.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  const k=b.dataset.k;on[k]=!on[k];b.setAttribute("aria-pressed",on[k]);paint();renderList();});
+
+const svg = d3.select("#map"), g = svg.append("g");
+const tip = document.getElementById("tip"), detail = document.getElementById("detail");
+let feats=[], path, proj, sel=null;
+
+function info(name){
+  if(name==="South Africa") return {name:"South Africa",cat:"home",stay:"",note:"Home."};
+  return byName.get(name);
+}
+function html(d){
+  if(!d) return "";
+  if(d.cat==="home") return `<b>South Africa</b><p>Home sweet home.</p>`;
+  return `<b>${esc(d.name)}</b><span class="tag t-${d.cat}">${esc(CATS[d.cat].label)}</span>`+
+    (d.stay?` · ${esc(d.stay)}`:"")+(d.note?`<p>${esc(d.note)}</p>`:"");
+}
+function fill(name){const d=info(name); if(!d) return col("req"); if(d.cat==="home") return null; return col(d.cat);}
+function visible(name){const d=info(name); return !d||d.cat==="home"||on[d.cat];}
+
+function show(name){
+  const d=info(name); sel=name;
+  detail.innerHTML = d?html(d):`<b>${esc(name)}</b><p>No entry in this dataset (territory or disputed area). Check the administering country's rules.</p>`;
+  g.selectAll(".c").classed("sel",f=>f.properties.name===name);
+}
+
+function paint(){
+  g.selectAll(".c,.dot").attr("fill",f=>fill(f.properties.name)).classed("dim",f=>!visible(f.properties.name));
+}
+
+fetch("world.json").then(r=>r.json()).then(topo=>{
+  feats = topojson.feature(topo, topo.objects.countries).features.filter(f=>f.properties.name!=="Antarctica");
+  const draw = ()=>{
+    const el=svg.node(), w=el.clientWidth, h=el.clientHeight;
+    proj = d3.geoNaturalEarth1().fitExtent([[8,8],[w-8,h-8]],{type:"FeatureCollection",features:feats});
+    path = d3.geoPath(proj);
+    g.selectAll(".c").data(feats).join("path")
+      .attr("class",f=>"c"+(f.properties.name==="South Africa"?" home":""))
+      .attr("d",path);
+    // dots for tiny countries so they are visible and tappable
+    const small = feats.filter(f=>byName.has(f.properties.name) && path.area(f)<6);
+    g.selectAll(".dot").data(small).join("circle").attr("class","dot")
+      .attr("cx",f=>path.centroid(f)[0]).attr("cy",f=>path.centroid(f)[1]).attr("r",3.2);
+    paint();
+  };
+  const ro = new ResizeObserver(draw); ro.observe(svg.node());
+
+  const tipAt=(ev,f)=>{
+    const d=info(f.properties.name), box=svg.node().getBoundingClientRect();
+    tip.innerHTML = d?html(d):`<b>${esc(f.properties.name)}</b>`;
+    let x=ev.clientX-box.left+14, y=ev.clientY-box.top+14;
+    if(x>box.width-270) x-=290; if(y>box.height-120) y-=130;
+    tip.style.left=x+"px"; tip.style.top=y+"px"; tip.style.opacity=1;
+  };
+  g.on("pointermove",ev=>{const f=ev.target.__data__; if(f&&ev.pointerType==="mouse") tipAt(ev,f);})
+   .on("pointerleave",()=>tip.style.opacity=0)
+   .on("click",ev=>{const f=ev.target.__data__; if(f) show(f.properties.name);});
+
+  const zoom = d3.zoom().scaleExtent([1,12]).on("zoom",e=>{
+    g.attr("transform",e.transform); g.selectAll(".dot").attr("r",3.2/Math.sqrt(e.transform.k));});
+  svg.call(zoom);
+  document.getElementById("zin").onclick=()=>svg.transition().call(zoom.scaleBy,1.6);
+  document.getElementById("zout").onclick=()=>svg.transition().call(zoom.scaleBy,1/1.6);
+  document.getElementById("zreset").onclick=()=>svg.transition().call(zoom.transform,d3.zoomIdentity);
+  window.focusCountry = name=>{
+    const f=feats.find(x=>x.properties.name===name); show(name);
+    document.querySelector(".mapband").scrollIntoView({behavior:"smooth",block:"start"});
+    if(!f) return;
+    const [[x0,y0],[x1,y1]]=path.bounds(f), el=svg.node(), w=el.clientWidth, h=el.clientHeight;
+    const k=Math.min(8,0.5/Math.max((x1-x0)/w,(y1-y0)/h));
+    svg.transition().duration(700).call(zoom.transform,d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-(x0+x1)/2,-(y0+y1)/2));
+  };
+}).catch(()=>{detail.innerHTML="<b>Map failed to load</b><p>The country list below still works.</p>";});
+
+// list
+const q=document.getElementById("q"), cols=document.getElementById("cols");
+function renderList(){
+  const s=q.value.trim().toLowerCase(); let n=0;
+  cols.innerHTML = Object.keys(CATS).map(k=>{
+    const rows=DATA.filter(d=>d[1]===k && on[k] && (d[4]||d[0]).toLowerCase().includes(s))
+      .sort((a,b)=>(a[4]||a[0]).localeCompare(b[4]||b[0]));
+    n+=rows.length; if(!rows.length) return "";
+    return `<div class="col"><h3><span class="tag t-${k}">${rows.length}</span>${CATS[k].label}</h3><ul>`+
+      rows.map(d=>`<li data-n="${esc(d[0])}"><b>${esc(d[4]||d[0])}</b><span>${esc([d[2],d[3]].filter(Boolean).join(" · "))}</span></li>`).join("")+
+      `</ul></div>`;}).join("");
+  document.getElementById("count").textContent = `${n} countries shown`;
+}
+q.addEventListener("input",renderList);
+cols.addEventListener("click",e=>{const li=e.target.closest("li"); if(li&&window.focusCountry) focusCountry(li.dataset.n);});
+renderList();
+
+addEventListener("claude:export",e=>e.detail.setRows("#cols",DATA.map(d=>({Country:d[4]||d[0],Requirement:CATS[d[1]].label,Stay:d[2],Note:d[3]}))));
+document.getElementById("src").innerHTML = `Data compiled ${esc(ASOF)} from public visa-requirement listings for ordinary South African passports. Not legal advice. Map: Natural Earth via world-atlas.`;
+}
+</script>
+</body>
+</html>
