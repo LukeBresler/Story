@@ -60,6 +60,13 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;margin-top:8px;max-width:520px}
 .months span{font-size:12px;text-align:center;padding:3px 0;border-radius:4px;background:#ffffff14;color:#9fbcad}
 .months span.on{background:#5fd39a;color:#0b3b2c;font-weight:600}
+.fares{margin-top:10px;padding:10px 12px;border-radius:10px;background:#ffffff14;color:#eef6ef;font-size:15px}
+.fares b{font:600 15px Inter,sans-serif!important}
+.fares table{border-collapse:collapse;width:100%;max-width:560px;margin-top:6px}
+.fares td{padding:4px 0;border-top:1px solid #ffffff1f;vertical-align:top}
+.fares td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-left:12px}
+.fares tr.tot td{font-weight:600;color:#fff}
+.fares small{display:block;color:#9fbcad;font-size:13px;margin-top:6px}
 .pcnote{font-size:13px!important;color:#9fbcad!important;margin-top:10px!important}
 main{padding:36px 0 10px}
 .tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
@@ -130,7 +137,7 @@ a{color:var(--ev)}
 <p>Slide each factor from "ignore" to "must have". Countries are scored 0 to 100 and the best matches rise to the top.</p>
 <div class="presets" id="presets"></div>
 <div class="sliders" id="sliders"></div>
-<div class="when"><label for="month">Travelling in</label><select id="month"><option value="0">Any month</option></select></div>
+<div class="when"><label for="month">Travelling in</label><select id="month"><option value="0">Any month</option></select><label for="from">Flying from</label><select id="from"><option value="jnb">Johannesburg</option><option value="cpt">Cape Town</option></select></div>
 <ol id="ranked"></ol>
 <button id="more" hidden></button>
 </section>
@@ -149,6 +156,7 @@ a{color:var(--ev)}
 <script src="lib/topojson-client.min.js"></script>
 <script src="procon.js"></script>
 <script src="besttime.js"></script>
+<script src="fares.js"></script>
 <script>
 {
 // [map name, category, stay, note]  categories: free, voa, ev, req, no
@@ -405,6 +413,19 @@ function show(name){
   if(d && d.cat!=="home" && window.PROCON){
     const f=feats.find(x=>x.properties.name===name), r=PROCON(name,d.cat,d.stay||"",f);
     const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join("");
+    const fr=window.FARE&&FARE(name,f);
+    const R=a=>`R${a[0].toLocaleString("en-ZA")} – R${a[1].toLocaleString("en-ZA")}`;
+    if(fr){
+      out += `<div class="fares"><b>Flights: rough return economy estimate</b><table>`+
+        `<tr><td>Cape Town → Johannesburg</td><td>${R(fr.domestic)}</td></tr>`+
+        `<tr><td>Johannesburg → ${esc(d.name)}</td><td>${R(fr.jnb)}</td></tr>`+
+        `<tr class="tot"><td>Total from Cape Town via Joburg</td><td>${R(fr.viaJnb)}</td></tr>`+
+        (fr.cptDirect?`<tr class="tot"><td>Or non-stop from Cape Town</td><td>${R(fr.cpt)}</td></tr>`:"")+
+        `</table><small>A distance-based model, not live prices. Expect 20–40% more in South African school holidays and over Christmas; booking 2–4 months ahead and flying midweek usually saves. Check a flight search before budgeting.</small></div>`;
+      if(fr.viaJnb[1]<=9000) r.pro.push("Cheap to reach by air");
+      if(fr.jnb[0]>=18000) r.con.push("Expensive flights: expect R"+fr.jnb[0].toLocaleString("en-ZA")+"+ return from Joburg");
+      if(fr.cptDirect) r.pro.push("Non-stop from Cape Town, no need to connect in Joburg");
+    }
     const bt=bestTime(name);
     if(bt){
       if(bt.on.has(12)||bt.on.has(1)) r.pro.push("Best season overlaps SA's December–January holidays");
@@ -502,18 +523,19 @@ const FACTORS = [
   ["eng","English spoken",(d,f)=>f.english?1:.15],
   ["health","No malaria or yellow fever",(d,f)=>1-(f.malaria?.5:0)-(f.yf?.5:0)],
   ["safe","Safe to visit",(d,f)=>f.danger?0:1],
+  ["fare","Cheap flights",(d,f,fr)=>{ if(!fr) return .5; const a=from==="cpt"?(fr.cptDirect?fr.cpt:fr.viaJnb):fr.jnb; const m=(a[0]+a[1])/2; return Math.max(0,Math.min(1,1-(m-4000)/26000)); }],
 ];
 const LEVELS=["Ignore","A little","Important","Must have"];
 const PRESETS = {
-  "Cheap and easy":{visa:3,cost:3,travel:1,jet:0,eng:0,health:1,safe:2},
-  "Family holiday":{visa:2,cost:1,travel:2,jet:2,eng:2,health:3,safe:3},
-  "Long weekend":{visa:3,cost:1,travel:3,jet:3,eng:0,health:1,safe:2},
-  "Big adventure":{visa:1,cost:2,travel:0,jet:0,eng:0,health:0,safe:2},
+  "Cheap and easy":{visa:3,cost:3,travel:1,jet:0,eng:0,health:1,safe:2,fare:3},
+  "Family holiday":{visa:2,cost:1,travel:2,jet:2,eng:2,health:3,safe:3,fare:2},
+  "Long weekend":{visa:3,cost:1,travel:3,jet:3,eng:0,health:1,safe:2,fare:2},
+  "Big adventure":{visa:1,cost:2,travel:0,jet:0,eng:0,health:0,safe:2,fare:1},
 };
-const DEF={visa:2,cost:2,travel:1,jet:1,eng:1,health:1,safe:3};
-let W={...DEF}, month=0, shown=15;
-try{const s=JSON.parse(localStorage.getItem("sa-visa-prefs")||"null"); if(s){Object.assign(W,s.W||{}); month=+s.month||0;}}catch(e){}
-const save=()=>{try{localStorage.setItem("sa-visa-prefs",JSON.stringify({W,month}));}catch(e){}};
+const DEF={visa:2,cost:2,travel:1,jet:1,eng:1,health:1,safe:3,fare:2};
+let W={...DEF}, month=0, shown=15, from="jnb";
+try{const s=JSON.parse(localStorage.getItem("sa-visa-prefs")||"null"); if(s){Object.assign(W,s.W||{}); month=+s.month||0; if(s.from==="cpt") from="cpt";}}catch(e){}
+const save=()=>{try{localStorage.setItem("sa-visa-prefs",JSON.stringify({W,month,from}));}catch(e){}};
 
 const sliders=document.getElementById("sliders"), monthSel=document.getElementById("month"), ranked=document.getElementById("ranked"), more=document.getElementById("more");
 sliders.innerHTML = FACTORS.map(([k,l])=>`<div class="sl"><label for="w-${k}">${l}</label><output id="o-${k}"></output><input type="range" id="w-${k}" min="0" max="3" step="1" data-k="${k}"></div>`).join("");
@@ -522,12 +544,12 @@ document.getElementById("presets").innerHTML = Object.keys(PRESETS).map(p=>`<but
 
 function syncInputs(){
   FACTORS.forEach(([k])=>{document.getElementById("w-"+k).value=W[k]; document.getElementById("o-"+k).textContent=LEVELS[W[k]];});
-  monthSel.value=month;
+  monthSel.value=month; document.getElementById("from").value=from;
 }
 function score(row){
-  const [n,cat]=row, d={cat}, f=PROCON.factors(n, feats.find(x=>x.properties.name===n));
+  const [n,cat]=row, d={cat}, feat=feats.find(x=>x.properties.name===n), f=PROCON.factors(n, feat), fr=window.FARE?FARE(n,feat):null;
   let sum=0, wt=0, good=[];
-  for(const [k,l,fn] of FACTORS){ const w=W[k]; if(!w) continue; const v=fn(d,f); sum+=w*w*v; wt+=w*w; if(v>=.8&&w>=2) good.push(l.toLowerCase()); }
+  for(const [k,l,fn] of FACTORS){ const w=W[k]; if(!w) continue; const v=fn(d,f,fr); sum+=w*w*v; wt+=w*w; if(v>=.8&&w>=2) good.push(l.toLowerCase()); }
   if(month){ const bt=bestTime(n), v=bt&&bt.on.has(month)?1:0; sum+=9*v; wt+=9; if(v) good.push(`good weather in ${MON[month-1]}`); }
   return {s: wt?Math.round(100*sum/wt):0, good};
 }
@@ -541,6 +563,7 @@ function renderRank(){
 }
 sliders.addEventListener("input",e=>{const k=e.target.dataset.k; if(!k) return; W[k]=+e.target.value; document.getElementById("o-"+k).textContent=LEVELS[W[k]]; save(); renderRank();});
 monthSel.addEventListener("change",()=>{month=+monthSel.value; save(); renderRank();});
+document.getElementById("from").addEventListener("change",e=>{from=e.target.value; save(); renderRank();});
 document.getElementById("presets").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b) return; W={...PRESETS[b.dataset.p]}; syncInputs(); save(); shown=15; renderRank();});
 more.addEventListener("click",()=>{shown+=15; renderRank();});
 ranked.addEventListener("click",e=>{const li=e.target.closest("li"); if(li&&window.focusCountry) focusCountry(li.dataset.n);});
