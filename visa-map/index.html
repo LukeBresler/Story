@@ -72,6 +72,33 @@ main{padding:36px 0 10px}
 .col li:hover b{text-decoration:underline}
 .col li span{display:block;font-size:13px;color:var(--mute)}
 .note{color:var(--mute);font-size:14px;max-width:80ch}
+.rank{background:var(--card);border-radius:14px;padding:20px;margin-bottom:34px}
+.rank h2{margin-bottom:4px}
+.rank>p{margin:0 0 14px;color:var(--mute)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.presets button,.mode button,#more{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer}
+.presets button:hover{border-color:var(--free)}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px 26px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px}
+.sl label{font-weight:600;font-size:15px}
+.sl output{font-size:13px;color:var(--mute);min-width:5.5em;text-align:right}
+.sl input{grid-column:1/-1;width:100%;height:30px;accent-color:var(--free)}
+.when{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 4px}
+.when label{font-weight:600}
+.when select{font:16px Inter,sans-serif;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+#ranked{list-style:none;margin:16px 0 0;padding:0;counter-reset:r}
+#ranked li{display:grid;grid-template-columns:2.2em minmax(0,1fr) 3.2em;gap:4px 10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+#ranked li::before{counter-increment:r;content:counter(r);font:700 18px "Inter Tight",sans-serif;color:var(--mute)}
+#ranked li:hover b{text-decoration:underline}
+#ranked .bar{grid-column:2;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+#ranked .bar i{display:block;height:100%;background:var(--free)}
+#ranked .sc{grid-column:3;grid-row:1/3;font:700 20px "Inter Tight",sans-serif;text-align:right}
+#ranked small{display:block;color:var(--mute);font-size:13px}
+#more{margin-top:12px}
+.mode{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;color:var(--bandInk);font-size:15px}
+.mode button{background:transparent;color:var(--bandInk);border-color:#ffffff40}
+.mleg{display:inline-flex;align-items:center;gap:6px;margin-left:6px;font-size:14px}.mleg[hidden]{display:none}
+.mode button[aria-pressed=true]{background:var(--bandInk);color:var(--band);font-weight:600}
 .callout{background:var(--card);border-radius:12px;padding:16px 18px;margin:28px 0}
 .callout h2{font-size:22px}
 footer{padding:20px 0 40px;font-size:14px;color:var(--mute)}
@@ -93,10 +120,20 @@ a{color:var(--ev)}
 <div id="tip"></div>
 </div>
 <div class="chips" id="chips"></div>
+<div class="mode" role="group" aria-label="Colour the map by"><span>Colour map by</span><button id="mVisa" aria-pressed="true">Visa type</button><button id="mMatch" aria-pressed="false">My priorities match</button><span id="mLegend" hidden class="mleg">weaker <span id="mSw" style="display:inline-flex;gap:2px"></span> better match</span></div>
 <div id="detail" aria-live="polite"><b>Pick a country</b><p>Tap a country to see its pros and cons for South Africans. Drag to pan, pinch or scroll to zoom. Small island states are shown as dots.</p></div>
 </div></section>
 
 <main class="wrap">
+<section class="rank" id="rank">
+<h2>Rank countries by what matters to you</h2>
+<p>Slide each factor from "ignore" to "must have". Countries are scored 0 to 100 and the best matches rise to the top.</p>
+<div class="presets" id="presets"></div>
+<div class="sliders" id="sliders"></div>
+<div class="when"><label for="month">Travelling in</label><select id="month"><option value="0">Any month</option></select></div>
+<ol id="ranked"></ol>
+<button id="more" hidden></button>
+</section>
 <div class="tools"><input id="q" type="search" placeholder="Search a country" aria-label="Search a country"><span class="note" id="count"></span></div>
 <div class="cols" id="cols"></div>
 
@@ -353,7 +390,7 @@ function bestTime(name){
   const b=window.BEST&&BEST[name]; if(!b) return null;
   const on=new Set(), parts=[];
   for(const seg of b[0].split(",")){
-    const [a,z]=seg.split("-").map(Number); let m=a;
+    const [a,z0]=seg.split("-").map(Number), z=z0||a; let m=a;
     for(let i=0;i<12;i++){ on.add(m); if(m===z) break; m=m%12+1; }
     parts.push(a===z?MON[a-1]:`${MON[a-1]}–${MON[z-1]}`);
   }
@@ -383,8 +420,15 @@ function show(name){
   g.selectAll(".c").classed("sel",f=>f.properties.name===name);
 }
 
+let mode="visa", scores=new Map();
+// shade relative to the current spread of scores: weakest = pale, best = deep green
+const SHADES=["#e9e4d8","#cfe3c4","#9fd0a6","#5fb383","#23935f","#0b6b40"];
+const matchCol = s => { const v=[...scores.values()], lo=Math.min(...v), hi=Math.max(...v);
+  return SHADES[Math.min(5,Math.floor(((s-lo)/((hi-lo)||1))*6))]; };
 function paint(){
-  g.selectAll(".c,.dot").attr("fill",f=>fill(f.properties.name)).classed("dim",f=>!visible(f.properties.name));
+  g.selectAll(".c,.dot").attr("fill",f=>{const n=f.properties.name;
+    if(mode==="match" && n!=="South Africa") return scores.has(n)?matchCol(scores.get(n)):col("req");
+    return fill(n);}).classed("dim",f=>!visible(f.properties.name));
 }
 
 fetch(new URL("world.json",document.baseURI)).then(r=>{if(!r.ok)throw new Error("map data HTTP "+r.status);return r.json();}).then(topo=>{
@@ -401,6 +445,7 @@ fetch(new URL("world.json",document.baseURI)).then(r=>{if(!r.ok)throw new Error(
     g.selectAll(".dot").data(small).join("circle").attr("class","dot")
       .attr("cx",f=>path.centroid(f)[0]).attr("cy",f=>path.centroid(f)[1]).attr("r",3.2);
     paint();
+    window.dispatchEvent(new Event("map-ready"));
   };
   const ro = new ResizeObserver(draw); ro.observe(svg.node());
 
@@ -447,6 +492,65 @@ function renderList(){
 q.addEventListener("input",renderList);
 cols.addEventListener("click",e=>{const li=e.target.closest("li"); if(li&&window.focusCountry) focusCountry(li.dataset.n);});
 renderList();
+
+// ---- rank by priorities ----
+const FACTORS = [
+  ["visa","Easy entry",(d,f)=>({free:1,voa:.8,ev:.6,req:0})[d.cat]],
+  ["cost","Good value for rands",(d,f)=>f.cheap?1:f.pricey?0:.5],
+  ["travel","Short, simple trip",(d,f)=>f.km==null?.5:Math.min(1,Math.max(0,1-f.km/13000)+(f.direct?.15:0)+(f.drive?.15:0))],
+  ["jet","Little jet lag",(d,f)=>f.tzAbs==null?.5:Math.max(0,1-f.tzAbs/9)],
+  ["eng","English spoken",(d,f)=>f.english?1:.15],
+  ["health","No malaria or yellow fever",(d,f)=>1-(f.malaria?.5:0)-(f.yf?.5:0)],
+  ["safe","Safe to visit",(d,f)=>f.danger?0:1],
+];
+const LEVELS=["Ignore","A little","Important","Must have"];
+const PRESETS = {
+  "Cheap and easy":{visa:3,cost:3,travel:1,jet:0,eng:0,health:1,safe:2},
+  "Family holiday":{visa:2,cost:1,travel:2,jet:2,eng:2,health:3,safe:3},
+  "Long weekend":{visa:3,cost:1,travel:3,jet:3,eng:0,health:1,safe:2},
+  "Big adventure":{visa:1,cost:2,travel:0,jet:0,eng:0,health:0,safe:2},
+};
+const DEF={visa:2,cost:2,travel:1,jet:1,eng:1,health:1,safe:3};
+let W={...DEF}, month=0, shown=15;
+try{const s=JSON.parse(localStorage.getItem("sa-visa-prefs")||"null"); if(s){Object.assign(W,s.W||{}); month=+s.month||0;}}catch(e){}
+const save=()=>{try{localStorage.setItem("sa-visa-prefs",JSON.stringify({W,month}));}catch(e){}};
+
+const sliders=document.getElementById("sliders"), monthSel=document.getElementById("month"), ranked=document.getElementById("ranked"), more=document.getElementById("more");
+sliders.innerHTML = FACTORS.map(([k,l])=>`<div class="sl"><label for="w-${k}">${l}</label><output id="o-${k}"></output><input type="range" id="w-${k}" min="0" max="3" step="1" data-k="${k}"></div>`).join("");
+monthSel.innerHTML += MON.map((m,i)=>`<option value="${i+1}">${m}</option>`).join("");
+document.getElementById("presets").innerHTML = Object.keys(PRESETS).map(p=>`<button data-p="${esc(p)}">${esc(p)}</button>`).join("");
+
+function syncInputs(){
+  FACTORS.forEach(([k])=>{document.getElementById("w-"+k).value=W[k]; document.getElementById("o-"+k).textContent=LEVELS[W[k]];});
+  monthSel.value=month;
+}
+function score(row){
+  const [n,cat]=row, d={cat}, f=PROCON.factors(n, feats.find(x=>x.properties.name===n));
+  let sum=0, wt=0, good=[];
+  for(const [k,l,fn] of FACTORS){ const w=W[k]; if(!w) continue; const v=fn(d,f); sum+=w*w*v; wt+=w*w; if(v>=.8&&w>=2) good.push(l.toLowerCase()); }
+  if(month){ const bt=bestTime(n), v=bt&&bt.on.has(month)?1:0; sum+=9*v; wt+=9; if(v) good.push(`good weather in ${MON[month-1]}`); }
+  return {s: wt?Math.round(100*sum/wt):0, good};
+}
+function renderRank(){
+  if(!window.PROCON) return;
+  const rows = DATA.filter(r=>on[r[1]]).map(r=>({r, ...score(r)})).sort((a,b)=>b.s-a.s || (a.r[4]||a.r[0]).localeCompare(b.r[4]||b.r[0]));
+  scores = new Map(rows.map(x=>[x.r[0],x.s]));
+  ranked.innerHTML = rows.slice(0,shown).map(x=>`<li data-n="${esc(x.r[0])}"><div><b>${esc(x.r[4]||x.r[0])}</b> <span class="tag t-${x.r[1]}">${esc(CATS[x.r[1]].label)}</span><small>${esc(x.good.length?"Strong on "+x.good.join(", "):"No strong matches")}</small></div><span class="sc">${x.s}</span><div class="bar"><i style="width:${x.s}%"></i></div></li>`).join("");
+  more.hidden = rows.length<=shown; more.textContent = `Show ${Math.min(15,rows.length-shown)} more`;
+  if(mode==="match") paint();
+}
+sliders.addEventListener("input",e=>{const k=e.target.dataset.k; if(!k) return; W[k]=+e.target.value; document.getElementById("o-"+k).textContent=LEVELS[W[k]]; save(); renderRank();});
+monthSel.addEventListener("change",()=>{month=+monthSel.value; save(); renderRank();});
+document.getElementById("presets").addEventListener("click",e=>{const b=e.target.closest("button"); if(!b) return; W={...PRESETS[b.dataset.p]}; syncInputs(); save(); shown=15; renderRank();});
+more.addEventListener("click",()=>{shown+=15; renderRank();});
+ranked.addEventListener("click",e=>{const li=e.target.closest("li"); if(li&&window.focusCountry) focusCountry(li.dataset.n);});
+document.getElementById("mSw").innerHTML=SHADES.map(c=>`<i style="width:18px;height:12px;border-radius:2px;background:${c}"></i>`).join("");
+const setMode=m=>{mode=m; document.getElementById("mLegend").hidden=m!=="match"; document.getElementById("mVisa").setAttribute("aria-pressed",m==="visa"); document.getElementById("mMatch").setAttribute("aria-pressed",m==="match"); paint();};
+document.getElementById("mVisa").onclick=()=>setMode("visa");
+document.getElementById("mMatch").onclick=()=>{setMode("match"); renderRank();};
+chips.addEventListener("click",()=>renderRank());
+syncInputs(); renderRank();
+window.addEventListener("map-ready",renderRank);
 
 addEventListener("claude:export",e=>e.detail.setRows("#cols",DATA.map(d=>({Country:d[4]||d[0],Requirement:CATS[d[1]].label,Stay:d[2],Note:d[3]}))));
 document.getElementById("src").innerHTML = `Data compiled ${esc(ASOF)} from public visa-requirement listings for ordinary South African passports. Not legal advice. Map: Natural Earth via world-atlas.`;

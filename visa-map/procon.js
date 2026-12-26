@@ -118,11 +118,11 @@ window.PROCON = (() => {
   const MALARIA = set("Mozambique|Malawi|Zambia|Zimbabwe|Botswana|Namibia|Angola|Tanzania|Kenya|Uganda|Rwanda|Burundi|Madagascar|Comoros|Ethiopia|Dem. Rep. Congo|Congo|Gabon|Cameroon|Nigeria|Ghana|Togo|Benin|Côte d'Ivoire|Senegal|Gambia|Guinea|Guinea-Bissau|Sierra Leone|Liberia|Mali|Burkina Faso|Niger|Chad|Sudan|S. Sudan|Somalia|Eritrea|Djibouti|Central African Rep.|Eq. Guinea|São Tomé and Principe|Mauritania|India|Pakistan|Afghanistan|Bangladesh|Myanmar|Cambodia|Laos|Vietnam|Thailand|Indonesia|Philippines|Papua New Guinea|Solomon Is.|Vanuatu|Brazil|Peru|Colombia|Venezuela|Bolivia|Ecuador|Guyana|Suriname|Honduras|Nicaragua|Guatemala|Panama|Haiti|Dominican Rep.|Yemen|Iran|Nepal|Bhutan|Timor-Leste");
 
   // Serious security problems: most governments advise against travel to all or much of the country
-  const DANGER = set("Afghanistan|Syria|Yemen|Libya|Somalia|S. Sudan|Sudan|Mali|Burkina Faso|Niger|Central African Rep.|Haiti|Iraq|North Korea|Myanmar|Ukraine|Venezuela|Lebanon|Iran|Israel");
+  const DANGER = set("Russia|Afghanistan|Syria|Yemen|Libya|Somalia|S. Sudan|Sudan|Mali|Burkina Faso|Niger|Central African Rep.|Haiti|Iraq|North Korea|Myanmar|Ukraine|Venezuela|Lebanon|Iran|Israel");
 
   // Special notes: [pros, cons]
   const EXTRA = {
-    "Russia":[[],["Visa and Mastercard cards issued abroad don't work, so bring cash","No flights from Western Europe; you fly via the Gulf or Türkiye","Western governments advise against travel during the war with Ukraine"]],
+    "Russia":[[],["Visa and Mastercard cards issued abroad don't work, so bring cash","No flights from Western Europe; you fly via the Gulf or Türkiye"]],
     "Cuba":[[],["Cash-heavy, and cards linked to US banks may fail","Frequent power cuts"]],
     "Zimbabwe":[["Prices in US dollars; rand often accepted near the border"],[]],
     "Mozambique":[[],["Avoid the far north (Cabo Delgado) because of an insurgency"]],
@@ -152,7 +152,21 @@ window.PROCON = (() => {
 
   const JNB = [28.05,-26.2];
 
-  return function(name, cat, stay, feature){
+  // Raw factors, used by the "rank by my priorities" panel
+  const TZHRS = {"Russia":1,"United States of America":7.5,"Canada":7.5,"Australia":7,"Indonesia":6,"Kiribati":11};
+  const factors = (name, feature) => {
+    let km=null, tz=TZ[name];
+    if(feature && window.d3){
+      const c=d3.geoCentroid(feature);
+      km=d3.geoDistance(JNB,c)*6371;
+      if(tz===undefined) tz=Math.round(c[0]/15)-2;
+    }
+    const tzAbs = typeof tz==="number" ? Math.abs(tz) : (TZHRS[name] ?? null);
+    return {km, tzAbs, cheap:CHEAP.has(name), pricey:PRICEY.has(name), english:ENGLISH.has(name),
+      direct:DIRECT.has(name), drive:DRIVE.has(name), malaria:MALARIA.has(name), yf:YF.has(name), danger:DANGER.has(name)};
+  };
+
+  const fn = function(name, cat, stay, feature){
     const pro=[], con=[];
     // visa
     if(cat==="free") pro.push("No visa: no paperwork or fees before you go");
@@ -197,4 +211,6 @@ window.PROCON = (() => {
     const e=EXTRA[name]; if(e){ pro.push(...e[0]); con.push(...e[1]); }
     return {pro, con};
   };
+  fn.factors = factors;
+  return fn;
 })();
