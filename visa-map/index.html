@@ -55,6 +55,11 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .pc li{position:relative;padding:3px 0 3px 24px;color:#d4e5da;font-size:15px}
 .pc li::before{position:absolute;left:0;top:3px;width:17px;height:17px;border-radius:50%;font:700 13px/17px Inter;text-align:center;color:#0b3b2c}
 .pro li::before{content:"+";background:#5fd39a}.con li::before{content:"\2212";background:#f3b96a}
+.best{margin-top:12px;padding:10px 12px;border-radius:10px;background:#ffffff14;color:#eef6ef;font-size:15px}
+.best b{font:600 15px Inter,sans-serif!important;margin-right:6px!important}
+.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;margin-top:8px;max-width:520px}
+.months span{font-size:12px;text-align:center;padding:3px 0;border-radius:4px;background:#ffffff14;color:#9fbcad}
+.months span.on{background:#5fd39a;color:#0b3b2c;font-weight:600}
 .pcnote{font-size:13px!important;color:#9fbcad!important;margin-top:10px!important}
 main{padding:36px 0 10px}
 .tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
@@ -103,9 +108,10 @@ a{color:var(--ev)}
 
 <footer><div class="wrap" id="src"></div></footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="lib/d3.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
 <script src="procon.js"></script>
+<script src="besttime.js"></script>
 <script>
 {
 // [map name, category, stay, note]  categories: free, voa, ev, req, no
@@ -342,6 +348,17 @@ function html(d){
   return `<b>${esc(d.name)}</b><span class="tag t-${d.cat}">${esc(CATS[d.cat].label)}</span>`+
     (d.stay?` · ${esc(d.stay)}`:"")+(d.note?`<p>${esc(d.note)}</p>`:"");
 }
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function bestTime(name){
+  const b=window.BEST&&BEST[name]; if(!b) return null;
+  const on=new Set(), parts=[];
+  for(const seg of b[0].split(",")){
+    const [a,z]=seg.split("-").map(Number); let m=a;
+    for(let i=0;i<12;i++){ on.add(m); if(m===z) break; m=m%12+1; }
+    parts.push(a===z?MON[a-1]:`${MON[a-1]}–${MON[z-1]}`);
+  }
+  return {on, label:parts.join(" and "), why:b[1]};
+}
 function fill(name){const d=info(name); if(!d) return col("req"); if(d.cat==="home") return null; return col(d.cat);}
 function visible(name){const d=info(name); return !d||d.cat==="home"||on[d.cat];}
 
@@ -351,6 +368,13 @@ function show(name){
   if(d && d.cat!=="home" && window.PROCON){
     const f=feats.find(x=>x.properties.name===name), r=PROCON(name,d.cat,d.stay||"",f);
     const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join("");
+    const bt=bestTime(name);
+    if(bt){
+      if(bt.on.has(12)||bt.on.has(1)) r.pro.push("Best season overlaps SA's December–January holidays");
+      if(bt.on.has(6)||bt.on.has(7)) r.pro.push("Best season overlaps SA's June–July school holidays");
+      out += `<div class="best"><b>Best time to visit: ${esc(bt.label)}</b>${esc(bt.why)}`+
+        `<div class="months" aria-hidden="true">${MON.map((m,i)=>`<span class="${bt.on.has(i+1)?"on":""}">${m[0]}</span>`).join("")}</div></div>`;
+    }
     out += `<div class="pc"><div class="pro"><h4>Pros for South Africans</h4><ul>${li(r.pro)}</ul></div>`+
       `<div class="con"><h4>Cons</h4><ul>${r.con.length?li(r.con):"<li>Nothing major beyond normal travel prep</li>"}</ul></div></div>`+
       `<p class="pcnote">Based on broad factors: visa, cost against the rand, flights, language, time zone, health and security. Distances and time differences are approximate. Check current advisories before you book.</p>`;
@@ -363,7 +387,7 @@ function paint(){
   g.selectAll(".c,.dot").attr("fill",f=>fill(f.properties.name)).classed("dim",f=>!visible(f.properties.name));
 }
 
-fetch("world.json").then(r=>r.json()).then(topo=>{
+fetch(new URL("world.json",document.baseURI)).then(r=>{if(!r.ok)throw new Error("map data HTTP "+r.status);return r.json();}).then(topo=>{
   feats = topojson.feature(topo, topo.objects.countries).features.filter(f=>f.properties.name!=="Antarctica");
   const draw = ()=>{
     const el=svg.node(), w=el.clientWidth, h=el.clientHeight;
@@ -405,7 +429,7 @@ fetch("world.json").then(r=>r.json()).then(topo=>{
     const k=Math.min(8,0.5/Math.max((x1-x0)/w,(y1-y0)/h));
     svg.transition().duration(700).call(zoom.transform,d3.zoomIdentity.translate(w/2,h/2).scale(k).translate(-(x0+x1)/2,-(y0+y1)/2));
   };
-}).catch(()=>{detail.innerHTML="<b>Map failed to load</b><p>The country list below still works.</p>";});
+}).catch(err=>{console.error(err);detail.innerHTML="<b>Map failed to load</b><p>The country list below still works. ("+esc(err&&err.message||err)+")</p>";});
 
 // list
 const q=document.getElementById("q"), cols=document.getElementById("cols");
