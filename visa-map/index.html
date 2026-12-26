@@ -49,6 +49,13 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 #detail b{font:700 22px "Inter Tight",sans-serif}
 #detail p{margin:4px 0 0;color:#d4e5da}
 #detail .tag,#tip .tag{margin-right:4px}#detail b{margin-right:10px}
+.pc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:6px 28px;margin-top:12px}
+.pc h4{margin:0 0 4px;font:700 15px "Inter Tight",sans-serif;color:#fff}
+.pc ul{margin:0;padding:0;list-style:none}
+.pc li{position:relative;padding:3px 0 3px 24px;color:#d4e5da;font-size:15px}
+.pc li::before{position:absolute;left:0;top:3px;width:17px;height:17px;border-radius:50%;font:700 13px/17px Inter;text-align:center;color:#0b3b2c}
+.pro li::before{content:"+";background:#5fd39a}.con li::before{content:"\2212";background:#f3b96a}
+.pcnote{font-size:13px!important;color:#9fbcad!important;margin-top:10px!important}
 main{padding:36px 0 10px}
 .tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
 #q{font:16px Inter,sans-serif;padding:0 14px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:min(100%,340px)}
@@ -81,7 +88,7 @@ a{color:var(--ev)}
 <div id="tip"></div>
 </div>
 <div class="chips" id="chips"></div>
-<div id="detail" aria-live="polite"><b>Pick a country</b><p>Hover, tap or search below. Drag to pan, pinch or scroll to zoom. Small island states are shown as dots.</p></div>
+<div id="detail" aria-live="polite"><b>Pick a country</b><p>Tap a country to see its pros and cons for South Africans. Drag to pan, pinch or scroll to zoom. Small island states are shown as dots.</p></div>
 </div></section>
 
 <main class="wrap">
@@ -98,6 +105,7 @@ a{color:var(--ev)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="procon.js"></script>
 <script>
 {
 // [map name, category, stay, note]  categories: free, voa, ev, req, no
@@ -339,7 +347,15 @@ function visible(name){const d=info(name); return !d||d.cat==="home"||on[d.cat];
 
 function show(name){
   const d=info(name); sel=name;
-  detail.innerHTML = d?html(d):`<b>${esc(name)}</b><p>No entry in this dataset (territory or disputed area). Check the administering country's rules.</p>`;
+  let out = d?html(d):`<b>${esc(name)}</b><p>No entry in this dataset (territory or disputed area). Check the administering country's rules.</p>`;
+  if(d && d.cat!=="home" && window.PROCON){
+    const f=feats.find(x=>x.properties.name===name), r=PROCON(name,d.cat,d.stay||"",f);
+    const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join("");
+    out += `<div class="pc"><div class="pro"><h4>Pros for South Africans</h4><ul>${li(r.pro)}</ul></div>`+
+      `<div class="con"><h4>Cons</h4><ul>${r.con.length?li(r.con):"<li>Nothing major beyond normal travel prep</li>"}</ul></div></div>`+
+      `<p class="pcnote">Based on broad factors: visa, cost against the rand, flights, language, time zone, health and security. Distances and time differences are approximate. Check current advisories before you book.</p>`;
+  }
+  detail.innerHTML = out;
   g.selectAll(".c").classed("sel",f=>f.properties.name===name);
 }
 
